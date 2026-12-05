@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#f8c8e2">
+<title>Madhura's Birthday Arcade ✨</title>
+<style>
+:root{--pink:#f28bbb;--purple:#a77be8;--ink:#684477;--cream:#fff8fc}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:linear-gradient(145deg,#ffe3f0,#eee1ff 55%,#ffdced);text-align:center}
+.screen{display:none;min-height:100vh;padding:22px 14px;align-items:center;justify-content:center;flex-direction:column}
+.screen.active{display:flex}
+.panel{width:min(100%,470px);padding:25px 18px;border:3px solid #fff;border-radius:28px;background:#ffffffd9;box-shadow:0 14px 38px #9b68b52b}
+h1{font-size:clamp(28px,8vw,39px);line-height:1.1;color:#d84f99;margin:12px 0}
+h2{color:#985ac0;margin:10px 0}
+p{line-height:1.55}
+button{border:0;border-radius:18px;padding:13px 20px;margin:6px;background:linear-gradient(120deg,#f28bbb,#a77be8);color:white;font-weight:800;font-size:16px;box-shadow:0 5px 12px #b77bb844;cursor:pointer}
+button:active{transform:scale(.96)}
+button:disabled{opacity:.55;cursor:default}
+.big{font-size:64px;margin:8px}
+.muted{font-size:13px;color:#987da5}
+.pill{display:inline-block;background:#ffe6f2;padding:7px 13px;border-radius:99px;font-size:13px;font-weight:800;color:#b14d89}
+.progress{height:10px;background:#f4dcec;border-radius:99px;overflow:hidden;margin:15px 0}
+.progress span{display:block;height:100%;width:0;background:linear-gradient(90deg,#f28bbb,#a77be8);transition:width .25s}
+#heartGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:310px;margin:18px auto}
+.heartTile{height:70px;font-size:32px;background:#ffe8f3;color:#e36da9;border:2px solid white}
+#tapTarget{font-size:65px;background:#ffe9f5;border:3px dashed #e8a2c8;border-radius:24px;width:150px;height:145px;margin:15px auto;display:grid;place-items:center;box-shadow:none}
+#arena{position:relative;width:min(100%,340px);height:300px;margin:14px auto;border:3px solid white;border-radius:20px;background:linear-gradient(#f4e3ff,#ffe9f3);overflow:hidden;touch-action:pan-y}
+#player{position:absolute;bottom:8px;left:calc(50% - 20px);font-size:34px;z-index:2}
+.falling{position:absolute;top:-40px;font-size:28px}
+#catchArea{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px auto}
+.catch{min-height:75px;font-size:30px;background:#fff0f7;color:#a45dbd;border:2px solid white}
+.quizChoices{display:grid;gap:9px;margin:18px 0}
+.quizChoices button{width:100%;margin:0;background:#fff0f7;color:#89529e;border:2px solid #f2d5e8;box-shadow:none}
+.quizChoices button.selected{background:#e9d9ff;border-color:#aa80df}
+#feedback{min-height:26px;font-weight:700;color:#d45199}
+.final{background:#fff0f7;border:2px dashed #e99bc6;border-radius:20px;padding:18px;margin:16px 0}
+.sparkle{font-size:25px;letter-spacing:5px}
+</style>
+</head>
+<body>
+
+<section id="welcome" class="screen active">
+ <div class="panel">
+  <div class="sparkle">✨ 💗 ✨</div>
+  <div class="big">🕹️</div>
+  <span class="pill">SPECIAL BIRTHDAY EDITION · DAY 2</span>
+  <h1>MADHURA'S ARCADE</h1>
+  <h2>Hey, Madhura! 💗</h2>
+  <p>Your personal birthday arcade is officially open.</p>
+  <p>5 fun levels. One superstar. And a little surprise waiting at the end…</p>
+  <button onclick="begin()">LET'S PLAY! 🎀</button>
+  <p class="muted">Made with extra love, just for you.</p>
+ </div>
+</section>
+
+<section id="game" class="screen">
+ <div class="panel">
+  <span class="pill" id="levelPill">LEVEL 1 OF 5</span>
+  <h2 id="levelTitle">Collect the hearts 💗</h2>
+  <p id="instructions">Tap 5 hearts to move ahead!</p>
+  <div class="progress"><span id="progressBar"></span></div>
+  <div id="playArea"></div>
+  <div id="feedback" aria-live="polite"></div>
+  <button id="continueBtn" style="display:none" onclick="nextLevel()">NEXT LEVEL ➜</button>
+ </div>
+</section>
+
+<section id="ending" class="screen">
+ <div class="panel">
+  <div class="sparkle">🌸 ✨ 💗 ✨ 🌸</div>
+  <div class="big">🏆</div>
+  <h1>ARCADE CHAMPION!</h1>
+  <h2>You did it, Madhura!</h2>
+  <div class="final">
+   <div class="big">🎂</div>
+   <h2>2 days to go for ur birthday madhura ✨</h2>
+   <p><strong>advance happy birthday madhura ✨🫶🏽😌</strong></p>
+   <p>forever more luck to u! 🧿🤞🏽</p>
+  </div>
+  <p>Five levels conquered. Infinite main-character energy. 💗</p>
+  <p class="muted">Your friendship subscription is lifetime-valid. No cancellation allowed. 😂</p>
+ </div>
+</section>
+
+<script>
+const $=id=>document.getElementById(id);
+let level=1, hearts=0, taps=0, caught=0, quizIndex=0, selected=null;
+let timer=null, raf=null, spawn=null, running=false, playerX=150, falling=[];
+function screen(id){document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));$(id).classList.add('active')}
+function begin(){level=1;screen('game');loadLevel()}
+function setup(title,instructions,progress=0){$('levelPill').textContent=`LEVEL ${level} OF 5`;$('levelTitle').textContent=title;$('instructions').textContent=instructions;$('progressBar').style.width=progress+'%';$('playArea').innerHTML='';$('feedback').textContent='';$('continueBtn').style.display='none'}
+function done(message){$('feedback').textContent=message;$('progressBar').style.width='100%';$('continueBtn').style.display='inline-block'}
+function loadLevel(){
+ clearAll();
+ if(level===1) levelOne();
+ if(level===2) levelTwo();
+ if(level===3) levelThree();
+ if(level===4) levelFour();
+ if(level===5) levelFive();
+}
+function clearAll(){clearInterval(timer);clearInterval(spawn);cancelAnimationFrame(raf);running=false;falling=[]}
+function nextLevel(){if(level===5){screen('ending');return}level++;loadLevel()}
+
+// Level 1: heart tap
+function levelOne(){
+ hearts=0;setup('LEVEL 1: HEART HUNT 💗','Tap 5 hearts to fill your heart meter!');
+ const area=$('playArea');const grid=document.createElement('div');grid.id='heartGrid';area.appendChild(grid);
+ for(let i=0;i<9;i++){let b=document.createElement('button');b.className='heartTile';b.textContent='💗';b.onclick=()=>{if(b.disabled)return;b.disabled=true;b.textContent='✨';hearts++;$('progressBar').style.width=(hearts/5*100)+'%';$('feedback').textContent=`Hearts collected: ${hearts}/5`;if(hearts===5)done('Awww! Heart collector pro! 💞')};grid.appendChild(b)}
+}
+
+// Level 2: quick taps
+function levelTwo(){
+ taps=0;setup('LEVEL 2: TAP ATTACK ⚡','Tap the big star 10 times before the timer runs out!');
+ const area=$('playArea');let count=document.createElement('h2');count.id='tapCount';count.textContent='0 / 10';area.appendChild(count);
+ let b=document.createElement('button');b.id='tapTarget';b.textContent='⭐';b.onclick=()=>{if(!running)return;taps++;count.textContent=`${taps} / 10`;$('progressBar').style.width=(taps*10)+'%';if(taps>=10){running=false;clearInterval(timer);done('Lightning-fast fingers! ⭐')}};area.appendChild(b);
+ running=true;let left=15;timer=setInterval(()=>{left--;$('feedback').textContent=`Time left: ${left}s`;if(left<=0){clearInterval(timer);running=false;if(taps>=10)done('You did it! ⭐');else{$('feedback').textContent='So close! Tap to try again 💗';let r=document.createElement('button');r.textContent='RETRY';r.onclick=levelTwo;area.appendChild(r)}}},1000);
+}
+
+// Level 3: dodge falling silly drama (touch arrows or drag)
+function levelThree(){
+ caught=0;playerX=150;setup('LEVEL 3: DODGE THE DRAMA 😂','Avoid the falling drama for 15 seconds. Drag your heart or use arrows!');
+ const area=$('playArea');area.innerHTML='<div id="arena"><div id="player">💗</div></div><p class="muted">Avoid: 🤡 🙄 📚 💅</p><div><button id="left">⬅️</button><button id="right">➡️</button></div>';
+ const arena=$('arena'),player=$('player');
+ const move=d=>{playerX=Math.max(0,Math.min(arena.clientWidth-42,playerX+d*22));player.style.left=playerX+'px'};
+ $('left').onpointerdown=()=>move(-1);$('right').onpointerdown=()=>move(1);
+ arena.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='touch'){let r=arena.getBoundingClientRect();playerX=Math.max(0,Math.min(arena.clientWidth-42,e.clientX-r.left-20));player.style.left=playerX+'px'}});
+ const key=e=>{if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)};document.addEventListener('keydown',key,{once:false});
+ let start=Date.now();running=true;
+ spawn=setInterval(()=>{if(!running)return;let el=document.createElement('span');el.className='falling';el.textContent=['🤡','🙄','📚','💅'][Math.floor(Math.random()*4)];let x=Math.random()*(arena.clientWidth-32);el.style.left=x+'px';arena.appendChild(el);falling.push({el,x,y:-35})},650);
+ function frame(){if(!running)return;let secs=(Date.now()-start)/1000;$('progressBar').style.width=Math.min(100,secs/15*100)+'%';$('feedback').textContent=`Survive: ${Math.max(0,Math.ceil(15-secs))}s`;for(let o of [...falling]){o.y+=3;o.el.style.top=o.y+'px';if(o.y>arena.clientHeight-55&&o.y<arena.clientHeight-5&&Math.abs(o.x-playerX)<35){running=false;clearInterval(spawn);cancelAnimationFrame(raf);$('feedback').textContent='The drama got you 😂 Try again!';let b=document.createElement('button');b.textContent='RETRY LEVEL';b.onclick=levelThree;$('playArea').appendChild(b);return}if(o.y>arena.clientHeight){o.el.remove();falling=falling.filter(v=>v!==o)}}if(secs>=15){running=false;clearInterval(spawn);done('Drama successfully dodged. Iconic behaviour! 😎');return}raf=requestAnimationFrame(frame)}
+ raf=requestAnimationFrame(frame);
+}
+
+// Level 4: pick the lucky charms
+function levelFour(){
+ caught=0;setup('LEVEL 4: LUCKY CHARM PICK 🍀','Choose 3 lucky charms to fill your good-vibes meter!');
+ const items=['🧿','🍀','🌟','💎','🦋','🌈'];const area=$('playArea');let grid=document.createElement('div');grid.id='catchArea';area.appendChild(grid);
+ items.forEach((v,i)=>{let b=document.createElement('button');b.className='catch';b.textContent=v;b.onclick=()=>{if(b.disabled)return;b.disabled=true;b.textContent='💖';caught++;$('progressBar').style.width=(caught/3*100)+'%';$('feedback').textContent=`Lucky charms found: ${caught}/3`;if(caught===3)done('A whole universe of good luck for you! 🧿')};grid.appendChild(b)});
+}
+
+// Level 5: tiny quiz
+function levelFive(){
+ quizIndex=0;selected=null;setup('LEVEL 5: FINAL CHALLENGE 🎀','Answer these 3 super-important questions to unlock your surprise!');
+ const qs=[
+  {q:'Who is the main character today?',a:['Madhura, obviously 💅','The birthday cake 🍰','The Wi-Fi 📶'],correct:0,why:'Correct. Main-character energy confirmed!'},
+  {q:'What is your official birthday superpower?',a:['Making everyone laugh 😂','Sleeping anywhere 😴','Being fabulous ✨'],correct:2,why:'All are valid, but fabulous wins!'},
+  {q:'What should the universe send your way?',a:['Good luck 🍀','Big smiles 🌸','All the happiness 💗'],correct:2,why:'May all the happiness find you!'}
+ ];showQuestion(qs);
+}
+function showQuestion(qs){
+ const q=qs[quizIndex],area=$('playArea');area.innerHTML=`<h2>${quizIndex+1}. ${q.q}</h2><div class="quizChoices" id="choices"></div>`;
+ q.a.forEach((a,i)=>{let b=document.createElement('button');b.textContent=a;b.onclick=()=>{if(selected!==null)return;selected=i;document.querySelectorAll('.quizChoices button').forEach(x=>x.disabled=true);$('feedback').textContent=q.why;$('progressBar').style.width=((quizIndex+1)/3*100)+'%';let n=document.createElement('button');n.textContent=quizIndex===2?'UNLOCK THE SURPRISE 🔓':'NEXT QUESTION ➜';n.onclick=()=>{quizIndex++;selected=null;if(quizIndex<3)showQuestion(qs);else done('You passed the Madhura test with flying colours! 💗')};area.appendChild(n)};$('choices').appendChild(b)});
+}
+</script>
+</body>
+</html>
